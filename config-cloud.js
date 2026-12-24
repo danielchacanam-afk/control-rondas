@@ -21,13 +21,14 @@ function configSnapshot(buildingId) {
 }
 function configApply(data) {
   const buildingId = data.building.id;
+  configKnownBuildings.add(buildingId);
   state.buildings = state.buildings.filter(b => b.id !== buildingId).concat(configClone(data.building));
   for (const collection of CONFIG_COLLECTIONS) {
     state[collection] = state[collection].filter(item => item.buildingId !== buildingId).concat(configClone(data[collection]));
   }
 }
 function configCache() {
-  localStorage.setItem(configKey(), JSON.stringify({ pending: configPending, bases: configBases, drafts: configDrafts }));
+  localStorage.setItem(configKey(), JSON.stringify({ pending: configPending, bases: configBases, drafts: configDrafts, activeId: state.activeId }));
 }
 function configSetAccount(user) {
   configEpoch++;
@@ -46,6 +47,7 @@ function configSetAccount(user) {
     configAllowed = new Set([...Object.keys(configBases), ...Object.keys(configPending), ...Object.keys(configDrafts)]);
     for (const draft of Object.values(configDrafts)) configApply(draft);
     for (const [buildingId, base] of Object.entries(configBases)) configApply(configPending[buildingId]?.data || base.data);
+    if (state.buildings.some(building => building.id === cached.activeId)) state.activeId = cached.activeId;
   } catch (_) { configPending = {}; configBases = {}; }
 }
 // Invocado por save() después de las ediciones, sin almacenar datos de la cuenta en la copia local heredada.

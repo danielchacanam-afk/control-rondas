@@ -93,3 +93,15 @@ test('una modificación durante el envío conserva la nueva edición para el sig
   assert.equal(server.rows.get('brown-norte').datos.building.name, 'Segunda');
   assert.equal(server.rows.get('brown-norte').revision, 3);
 });
+
+test('recargar conserva el edificio seleccionado sin crear cambios compartidos ni mezclar cuentas', async () => {
+  const data=id=>({building:{id,name:id},points:[],employees:[],schedules:[],devices:[],readings:[],history:[]});
+  const server={rows:new Map([['brown-norte',{revision:1,datos:data('brown-norte')}],['pascual',{revision:1,datos:data('pascual')}]])};
+  const first=browser(server);first.run("state.activeId='brown-norte'");first.login();await first.run("configRefresh([{id:'brown-norte'},{id:'pascual'}],1)");
+  first.run("state.activeId='pascual';persistCloudState()");assert.equal(first.run('Object.keys(configPending).length'),0);
+  const reload=browser(server,first.storage);reload.run("state.activeId='brown-norte'");reload.login();assert.equal(reload.run('state.activeId'),'pascual');
+  await reload.run("configRefresh([{id:'brown-norte'},{id:'pascual'}],1)");assert.equal(reload.run('state.activeId'),'pascual');assert.equal(server.rows.get('pascual').revision,1);
+  reload.run('configSetAccount(null)');assert.equal(reload.run('state.activeId'),'brown-norte');reload.run("configSetAccount({id:'other'})");assert.equal(reload.run('state.activeId'),'brown-norte');
+  const cached=JSON.parse(first.storage.get('control-rondas-cloud-config-owner'));cached.activeId='desconocido';first.storage.set('control-rondas-cloud-config-owner',JSON.stringify(cached));
+  const missing=browser(server,first.storage);missing.run("state.activeId='brown-norte'");missing.login();assert.equal(missing.run('state.activeId'),'brown-norte');
+});
